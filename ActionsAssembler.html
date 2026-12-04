@@ -1,0 +1,1131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ActionsAssembler (offline)</title>
+<style>
+  :root {
+    --bg: #f6f7f8; --card: #ffffff; --text: #1d2125; --muted: #5d6670;
+    --line: #dadfe4; --accent: #c2410c; --accent-dark: #b45309; --on-accent: #ffffff;
+    --code-bg: #14181c; --code-text: #e6efe9; --warn-bg: #fff6df; --warn-text: #7a5200;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121416; --card: #1b1e21; --text: #e6e9ec; --muted: #9aa3ab;
+      --line: #2c3237; --accent: #fb923c; --accent-dark: #fdba74; --on-accent: #0b0b0b;
+      --code-bg: #0b0d0f; --code-text: #e6efe9; --warn-bg: #3a2f12; --warn-text: #f1cf86;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { margin: 0 0 4px; font-size: 28px; }
+  .sub { color: var(--muted); margin: 0 0 16px; }
+  .badge { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px;
+           background: var(--accent); color: var(--on-accent); vertical-align: middle; margin-left: 8px; }
+  .out { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 8px 0 12px; }
+  pre#out { margin: 0; padding: 14px 16px; background: var(--code-bg); color: var(--code-text);
+            border-radius: 8px; overflow: auto; max-height: 38vh; white-space: pre-wrap; word-break: normal; overflow-wrap: anywhere;
+            font: 13.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; min-height: 52px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 8px; align-items: center; }
+  button { font: inherit; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--accent);
+           background: var(--accent); color: var(--on-accent); cursor: pointer; }
+  button:hover { background: var(--accent-dark); }
+  button.secondary { background: transparent; color: var(--accent-dark); }
+  button.secondary:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .bar label, .top label { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+  .warn { background: var(--warn-bg); color: var(--warn-text); border-radius: 6px;
+          padding: 8px 12px; margin-top: 8px; font-size: 13px; }
+  .warn ul { margin: 0; padding-left: 18px; }
+  details { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 16px; margin: 4px 0 12px; }
+  summary { cursor: pointer; font-weight: 600; color: var(--accent-dark); }
+  table#exp { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+  table#exp td { padding: 5px 8px 5px 0; vertical-align: top; border-top: 1px solid var(--line); }
+  table#exp td:first-child { width: 46%; }
+  table#exp code { white-space: pre-wrap; }
+  code { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; }
+  .top { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 4px 0 0; }
+  fieldset { background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+             margin: 16px 0; padding: 4px 16px 8px; }
+  fieldset[hidden] { display: none; }
+  legend { font-weight: 600; padding: 0 8px; color: var(--accent-dark); }
+  .row { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 6px 16px; padding: 10px 0;
+         border-bottom: 1px solid var(--line); align-items: start; }
+  .row[hidden] { display: none; }
+  .row:last-child { border-bottom: 0; }
+  .row > .lbl { font-weight: 600; padding-top: 6px; }
+  .help { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  input[type=text], select, textarea { width: 100%; max-width: 620px; font: inherit; padding: 6px 8px;
+      border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); }
+  textarea { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; resize: vertical; }
+  input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible
+      { outline: 2px solid var(--accent); outline-offset: 1px; }
+  input[type=checkbox] { width: 18px; height: 18px; margin-top: 7px; }
+  select { width: auto; max-width: 100%; }
+  footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
+  @media (max-width: 640px) { .row { grid-template-columns: minmax(0, 1fr); } .row > .lbl { padding-top: 0; }
+                              table#exp td:first-child { width: auto; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>ActionsAssembler <span class="badge">offline</span></h1>
+  <p class="sub">Pick a job and get a ready-to-use GitHub Actions workflow file (YAML), with a plain-English explanation of every part. Nothing is sent anywhere: this page makes no network requests.</p>
+
+  <div class="out">
+    <pre id="out" aria-live="polite"></pre>
+    <div class="bar">
+      <button id="copy" type="button">Copy workflow</button>
+      <button id="save" type="button" class="secondary">Save as workflow.yml</button>
+    </div>
+    <div id="warns" class="warn" hidden></div>
+  </div>
+
+  <details id="explain" open>
+    <summary>What each part does</summary>
+    <table id="exp"></table>
+  </details>
+
+  <div class="top">
+    <label>Quick start
+      <select id="preset"><option value="">Choose a recipe...</option></select>
+    </label>
+    <button id="reset" type="button" class="secondary">Reset all</button>
+  </div>
+
+  <div id="form"></div>
+
+  <footer>This builds a suggested workflow; it doesn't run or upload anything. Read it through, then save it as <code>.github/workflows/&lt;name&gt;.yml</code> in your repository and commit it. Action versions and commit IDs were looked up on 3 December 2026; they go out of date, so let Dependabot (version updates for GitHub Actions) keep them current. Only the common options are here: edit the YAML for anything else. Secrets such as passwords and tokens are never typed into the file; they live in the repository's Settings.</footer>
+</main>
+
+<script>
+"use strict";
+
+// ---- field constructors --------------------------------------------------
+function F(id, label, o) { var f = { id: id, label: label }; if (o) for (var k in o) f[k] = o[k]; return f; }
+function T(id, label, o) { return F(id, label, o); }
+function A(id, label, o) { o = o || {}; o.type = "area"; return F(id, label, o); }
+function C(id, label, o) { o = o || {}; o.type = "check"; return F(id, label, o); }
+function S(id, label, opts, o) { o = o || {}; o.type = "select"; o.opts = opts; return F(id, label, o); }
+function sec(title, show, fields) { return { title: title, show: show, fields: fields }; }
+function at() { return { on: "cmd", is: [].slice.call(arguments) }; }
+function when(id) { return { on: id, is: [].slice.call(arguments, 1) }; }
+function range(vals, label) { return vals.map(function (v) { return [String(v), label ? label(v) : String(v)]; }); }
+
+// ---- visibility / defaults ----------------------------------------------
+function cond(c, s) {
+  if (!c) return true;
+  if (Array.isArray(c)) return c.every(function (x) { return cond(x, s); });
+  var v = s[c.on];
+  if (c.is) return c.is.indexOf(v) > -1;
+  if (c.not) return c.not.indexOf(v) === -1;
+  return true;
+}
+function visible(f, s) { return cond(f.sec && f.sec.show, s) && cond(f.show, s); }
+function allFields() {
+  var out = [];
+  SECTIONS.forEach(function (sc) { sc.fields.forEach(function (f) { f.sec = sc; out.push(f); }); });
+  return out;
+}
+function defOf(f) {
+  if (f.def !== undefined) return f.def;
+  if (f.type === "check") return false;
+  if (f.type === "select") return f.opts[0][0];
+  return "";
+}
+function defaults() {
+  var s = { syntax: "short", shell: "posix" };
+  allFields().forEach(function (f) { s[f.id] = defOf(f); });
+  return s;
+}
+
+// ---- quoting -------------------------------------------------------------
+function safeRe(shell) {
+  return shell === "posix" ? /^[A-Za-z0-9_@%+=:,.\/-]+$/ : /^[A-Za-z0-9_@%+=:,.\/\\-]+$/;
+}
+function quoteWhole(s, shell) {
+  if (s === "") return shell === "cmd" ? '""' : "''";
+  if (safeRe(shell).test(s)) return s;
+  if (/^[A-Za-z0-9_@%+=:,.\/\\-][A-Za-z0-9_@%+=:,.\/\\~-]*$/.test(s) && (shell !== "posix" || s.indexOf("\\") < 0)) return s; // ~ is only special at the start of a word
+  if (shell === "cmd") return '"' + s.replace(/"/g, '\\"') + '"';
+  return "'" + s.replace(/'/g, shell === "posix" ? "'\\''" : "''") + "'";
+}
+function quote(s, shell) {
+  if (/^-[A-Za-z#]+$/.test(s)) return s;
+  var m = /^(--?[A-Za-z][A-Za-z0-9-]*=)([\s\S]+)$/.exec(s);
+  if (m) return m[1] + quoteWhole(m[2], shell);
+  if (shell !== "cmd" && /^~(\/|$)/.test(s)) { // keep a leading ~ so the shell can expand it
+    var rest = s.slice(2);
+    return rest === "" ? s : "~/" + quoteWhole(rest, shell);
+  }
+  return quoteWhole(s, shell);
+}
+function lines(str) {
+  return (str || "").split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+}
+// Split a typed command like:  bash -c 'echo hi'  into separate arguments.
+function splitArgs(str) {
+  var out = [], cur = "", q = "", has = false, i, c, n;
+  str = str || "";
+  for (i = 0; i < str.length; i++) {
+    c = str.charAt(i);
+    if (q) {
+      n = str.charAt(i + 1);
+      if (c === q) q = "";
+      else if (q === '"' && c === "\\" && (n === '"' || n === "\\")) { cur += n; i++; }
+      else cur += c;
+    } else if (c === "'" || c === '"') { q = c; has = true; }
+    else if (/\s/.test(c)) { if (cur !== "" || has) { out.push(cur); cur = ""; has = false; } }
+    else cur += c;
+  }
+  if (cur !== "" || has) out.push(cur);
+  return out;
+}
+
+// ---- command builder helper ---------------------------------------------
+// Each group is {t:[tokens], d:"description", h:true if it stays on the first line, m:true if mergeable like -a -v -> -av}
+function Builder(s) {
+  var L = s.syntax === "long", self = { g: [], w: [], L: L };
+  self.add = function (d, t, o) {
+    var x = { t: t, d: d };
+    if (o) for (var k in o) x[k] = o[k];
+    self.g.push(x);
+    return x;
+  };
+  self.head = function (d, t) { return self.add(d, t, { h: true }); };
+  self.flag = function (sh, lg, d) {
+    var t = L ? (lg || sh) : sh, x = self.add(d, [t]);
+    if (!L && /^-[A-Za-z]$/.test(t)) x.m = true;
+    return x;
+  };
+  self.val = function (sh, lg, v, d) { return self.add(d, [L ? (lg || sh) : sh, v]); };
+  self.opt = function (name, d) { return self.add(d, ["--" + name]); };
+  self.eq = function (name, v, d) { return self.add(d, ["--" + name + "=" + v]); };
+  self.kv = function (name, v, d) { return self.add(d, ["--" + name, v]); };
+  self.warn = function (m) { self.w.push(m); };
+  return self;
+}
+
+// ---- formatting ----------------------------------------------------------
+function tokensText(g, shell) { return g.t.map(function (t) { return quote(t, shell); }).join(" "); }
+
+function flatten(groups, shell, merge) {
+  var out = [], ci = -1, letters = "";
+  groups.forEach(function (g) {
+    if (merge && g.m && g.t.length === 1) {
+      if (ci < 0) { ci = out.length; out.push({ s: "", h: false }); }
+      letters += g.t[0].charAt(1);
+    } else out.push({ s: tokensText(g, shell), h: !!g.h });
+  });
+  if (ci >= 0) out[ci].s = "-" + letters;
+  return out;
+}
+
+function formatCommand(groups, shell, multiline, merge) {
+  var parts = flatten(groups, shell, merge), head = [APP.cmd], i = 0;
+  while (i < parts.length && parts[i].h) head.push(parts[i++].s);
+  var rest = parts.slice(i).map(function (p) { return p.s; });
+  if (!multiline) return head.concat(rest).join(" ");
+  var cont = shell === "posix" ? " \\" : (shell === "ps" ? " `" : " ^");
+  return [head.join(" ")].concat(rest).join(cont + "\n  ");
+}
+
+function shellWarnings(groups, shell, s) {
+  var toks = [], out = [];
+  groups.forEach(function (g) { g.t.forEach(function (t) { toks.push(t); }); });
+  if (shell === "ps" && toks.some(function (t) { return t.indexOf('"') > -1; }))
+    out.push("Windows PowerShell 5.1 can strip double quotes from arguments passed to other programs (PowerShell 7.3+ is fine). If a value contains double quotes, use PowerShell 7 or avoid them.");
+  if (shell === "cmd") {
+    if (toks.some(function (t) { return /[\r\n]/.test(t); })) out.push("cmd can't pass line breaks inside an argument. Keep each value on one line.");
+    if (toks.some(function (t) { return t.indexOf("%") > -1; })) out.push("Inside a .bat file, each % must be doubled (%%). At the interactive prompt, leave it as is.");
+  }
+  if (APP.shellWarn) out = out.concat(APP.shellWarn(toks, shell, s) || []);
+  return out;
+}
+
+var ACT = {
+ "Swatinem/rust-cache": {
+  "m": "v2",
+  "v": "v2.9.3",
+  "sha": "d1527c8f67ef9af357290475d4af4b0fab8f12e0"
+ },
+ "actions/cache": {
+  "m": "v6",
+  "v": "v6.1.0",
+  "sha": "55cc8345863c7cc4c66a329aec7e433d2d1c52a9"
+ },
+ "actions/checkout": {
+  "m": "v7",
+  "v": "v7.0.1",
+  "sha": "3d3c42e5aac5ba805825da76410c181273ba90b1"
+ },
+ "actions/configure-pages": {
+  "m": "v6",
+  "v": "v6.0.0",
+  "sha": "45bfe0192ca1faeb007ade9deae92b16b8254a0d"
+ },
+ "actions/deploy-pages": {
+  "m": "v5",
+  "v": "v5.0.1",
+  "sha": "368f82528645a54fb793d4d04e342629a3f51346"
+ },
+ "actions/download-artifact": {
+  "m": "v8",
+  "v": "v8.0.2",
+  "sha": "9000827ccba6bdab643e8b6fd33ac0654aef8333"
+ },
+ "actions/setup-dotnet": {
+  "m": "v6",
+  "v": "v6.1.0",
+  "sha": "0f4a354dd5547a28c70b7853dbd95d5b67886e73"
+ },
+ "actions/setup-go": {
+  "m": "v7",
+  "v": "v7.1.0",
+  "sha": "d8cbb8045d7f43706b9177cceb36c1f91a6644d5"
+ },
+ "actions/setup-java": {
+  "m": "v6",
+  "v": "v6.3.0",
+  "sha": "d1374f8ac74474200d16ef8ecee22c7ae7a51880"
+ },
+ "actions/setup-node": {
+  "m": "v7",
+  "v": "v7.2.0",
+  "sha": "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce"
+ },
+ "actions/setup-python": {
+  "m": "v7",
+  "v": "v7.1.0",
+  "sha": "6d4fd22b20465ccc0f7354476588e8df7c9ca0e0"
+ },
+ "actions/stale": {
+  "m": "v11",
+  "v": "v11.0.0",
+  "sha": "4391f3da665fdf50b6810c1a66712fb9ba21aa93"
+ },
+ "actions/upload-artifact": {
+  "m": "v7",
+  "v": "v7.0.2",
+  "sha": "cf430e030ddbb5b0abf93d22962f4752f3646cd9"
+ },
+ "actions/upload-pages-artifact": {
+  "m": "v5",
+  "v": "v5.0.0",
+  "sha": "fc324d3547104276b827a68afc52ff2a11cc49c9"
+ },
+ "dependabot/fetch-metadata": {
+  "m": "v3",
+  "v": "v3.1.0",
+  "sha": "25dd0e34f4fe68f24cc83900b1fe3fe149efef98"
+ },
+ "docker/build-push-action": {
+  "m": "v7",
+  "v": "v7.4.0",
+  "sha": "c3c9e263c25d99ce0380d002d59b67737d91b0dc"
+ },
+ "docker/login-action": {
+  "m": "v4",
+  "v": "v4.8.0",
+  "sha": "8aa5831fb8d48d8f76594c7ddde61ae58019f550"
+ },
+ "docker/metadata-action": {
+  "m": "v6",
+  "v": "v6.2.0",
+  "sha": "dc802804100637a589fabce1cb79ff13a1411302"
+ },
+ "docker/setup-buildx-action": {
+  "m": "v4",
+  "v": "v4.4.1",
+  "sha": "f87e5991a6d7451dcb8d9637bfbc97413f497069"
+ },
+ "docker/setup-qemu-action": {
+  "m": "v4",
+  "v": "v4.4.0",
+  "sha": "99012661954931238ded8c8b007157a8430204e1"
+ },
+ "dtolnay/rust-toolchain": {
+  "m": "v1",
+  "v": null,
+  "sha": "683b588c487a69d01f6c6ddf40f036ff682cc2c8"
+ },
+ "pnpm/action-setup": {
+  "m": "v6",
+  "v": "v6.1.1",
+  "sha": "73e46992e05b19abd31f2f3c20e0e7370d762115"
+ },
+ "pypa/gh-action-pypi-publish": {
+  "m": "release/v1",
+  "v": "release/v1",
+  "sha": null
+ }
+};
+
+// ActionsAssembler: GitHub Actions workflow builder (output is YAML, not a shell command)
+var APP = { cmd: "workflow", run: "", file: "workflow" };
+
+var LANG = ["node", "python", "go", "java", "dotnet", "rust"];
+var CMDS = [
+  ["node", "Test a Node.js project (npm, Yarn or pnpm)"],
+  ["python", "Test a Python project"],
+  ["go", "Build and test a Go project"],
+  ["java", "Build and test a Java project (Maven or Gradle)"],
+  ["dotnet", "Build and test a .NET project"],
+  ["rust", "Check and test a Rust project (cargo)"],
+  ["docker", "Build a Docker image and push it to a registry"],
+  ["pages", "Publish a website to GitHub Pages"],
+  ["release", "Create a GitHub release when I push a tag"],
+  ["npm", "Publish a package to npm"],
+  ["pypi", "Publish a package to PyPI"],
+  ["stale", "Close stale issues and pull requests"],
+  ["dependabot", "Auto-merge small Dependabot updates"],
+  ["script", "Run my own commands"]
+];
+var RUNNERS = [
+  ["ubuntu-latest", "Linux (ubuntu-latest): fastest, the usual choice"],
+  ["ubuntu-24.04", "Linux, Ubuntu 24.04 (fixed version)"],
+  ["ubuntu-22.04", "Linux, Ubuntu 22.04 (fixed version)"],
+  ["ubuntu-24.04-arm", "Linux on ARM processors"],
+  ["windows-latest", "Windows"],
+  ["windows-2025", "Windows Server 2025 (fixed version)"],
+  ["windows-2022", "Windows Server 2022 (fixed version)"],
+  ["macos-latest", "macOS"]
+];
+var KNOWN_RUNNERS = RUNNERS.map(function (r) { return r[0]; }).concat(["macos-15", "macos-14", "macos-26", "macos-15-intel", "macos-13", "windows-11-arm", "ubuntu-22.04-arm"]);
+
+var BASE = { onPush: true, pushBranches: "main", pushTags: "", onPR: true, prBranches: "main", onRelease: false, onSchedule: "", onManual: false, cancel: true };
+var TASKS = {
+  node: { wname: "Node.js CI" }, python: { wname: "Python CI" }, go: { wname: "Go CI" }, java: { wname: "Java CI" },
+  dotnet: { wname: ".NET CI" }, rust: { wname: "Rust CI" },
+  docker: { wname: "Docker image", pushTags: "v*", cancel: false },
+  pages: { wname: "Deploy to GitHub Pages", onPR: false, onManual: true, cancel: false },
+  release: { wname: "Release", onPush: false, onPR: false, pushTags: "v*", cancel: false },
+  npm: { wname: "Publish to npm", onPush: false, onPR: false, onRelease: true, cancel: false },
+  pypi: { wname: "Publish to PyPI", onPush: false, onPR: false, onRelease: true, cancel: false },
+  stale: { wname: "Close stale issues", onPush: false, onPR: false, onSchedule: "30 1 * * *", onManual: true, cancel: false },
+  dependabot: { wname: "Dependabot auto-merge", onPush: false, prBranches: "", cancel: false },
+  script: { wname: "My workflow", onManual: true }
+};
+function taskDefaults(t) {
+  var o = {}, k;
+  for (k in BASE) o[k] = BASE[k];
+  var x = TASKS[t] || {};
+  for (k in x) o[k] = x[k];
+  return o;
+}
+
+var SECTIONS = [
+  sec("What do you want to automate?", null, [
+    S("cmd", "Task", CMDS, { help: "Pick a task and its options appear below. Changing the task also resets the \"When should it run?\" options to sensible values for that task." }),
+    T("wname", "Workflow name", { ph: "CI", help: "Shown in the Actions tab on GitHub. Also used for the file name." })
+  ]),
+
+  sec("When should it run?", null, [
+    C("onPush", "When code is pushed", { def: true }),
+    T("pushBranches", "...to these branches", { def: "main", ph: "main", show: when("onPush", true), help: "Separate with commas. Leave empty for every branch. Patterns like release/** work." }),
+    T("pushTags", "When a tag is pushed", { ph: "v*", help: "For example v* runs when you push v1.0.0. Leave empty to ignore tags." }),
+    C("onPR", "When a pull request is opened or updated", { def: true }),
+    T("prBranches", "...that targets these branches", { def: "main", ph: "main", show: when("onPR", true), help: "Leave empty for pull requests to any branch." }),
+    C("onRelease", "When a release is published on GitHub"),
+    T("onSchedule", "On a schedule (cron)", { ph: "30 1 * * *", help: "Five fields: minute hour day-of-month month day-of-week. GitHub uses UTC time. Leave empty for no schedule." }),
+    C("onManual", "Let me start it by hand (Run workflow button)"),
+    C("cancel", "Cancel the older run when a newer one starts on the same branch", { def: true })
+  ]),
+
+  sec("Where it runs", null, [
+    S("runner", "Machine", RUNNERS, { help: "GitHub gives you a fresh virtual machine for every run." }),
+    T("timeout", "Give up after (minutes)", { def: "15", ph: "15", help: "Stops runs that get stuck. GitHub's own limit is 360 minutes, which can waste a lot of time." }),
+    C("matrixOn", "Run on several systems", { show: at.apply(null, LANG), help: "Runs the same steps once per system, side by side." }),
+    T("matrixOs", "Systems", { def: "ubuntu-latest, windows-latest, macos-latest", show: [at.apply(null, LANG), when("matrixOn", true)], help: "Separate with commas, e.g. ubuntu-latest, windows-latest." })
+  ]),
+
+  sec("Node.js", at("node"), [
+    T("nodeVer", "Node.js versions", { def: "22, 24", help: "One version, or several separated by commas (each one gets its own run). 22 and 24 are the current long-term-support versions." }),
+    S("nodePm", "Package manager", [["npm", "npm"], ["yarn", "Yarn (classic)"], ["pnpm", "pnpm"]], { help: "pnpm: the version is read from the \"packageManager\" line in your package.json. Caching needs a lock file (package-lock.json, yarn.lock or pnpm-lock.yaml)." }),
+    C("nodeLint", "Run the lint script"),
+    C("nodeBuild", "Run the build script", { help: "Skipped quietly if your package.json has no build script (npm and pnpm)." }),
+    C("nodeTest", "Run the tests", { def: true })
+  ]),
+
+  sec("Python", at("python"), [
+    T("pyVer", "Python versions", { def: "3.12, 3.13", help: "One version, or several separated by commas." }),
+    S("pyInstall", "Install my dependencies from", [["req", "requirements.txt"], ["dev", "pyproject.toml, with the [dev] extras"], ["proj", "pyproject.toml"], ["none", "Nothing to install"]], { help: "Your test tool (such as pytest) should be listed in those dependencies." }),
+    S("pyTest", "Test tool", [["pytest", "pytest"], ["unittest", "unittest (built in)"], ["none", "No tests"]]),
+    C("pyLint", "Check the code style with Ruff")
+  ]),
+
+  sec("Go", at("go"), [
+    S("goSrc", "Go version comes from", [["file", "My go.mod file (recommended)"], ["list", "A list I type here"]]),
+    T("goVer", "Go versions", { def: "1.26", show: when("goSrc", "list"), help: "One version, or several separated by commas." }),
+    C("goBuild", "Build everything (go build)", { def: true }),
+    C("goVet", "Check for mistakes (go vet)", { def: true }),
+    C("goTest", "Run the tests", { def: true })
+  ]),
+
+  sec("Java", at("java"), [
+    T("javaVer", "Java versions", { def: "21, 25", help: "21 and 25 are long-term-support versions. One or several, separated by commas." }),
+    S("javaDist", "Java distribution", [["temurin", "Temurin (Eclipse Adoptium)"], ["zulu", "Zulu (Azul)"], ["corretto", "Corretto (Amazon)"], ["microsoft", "Microsoft"], ["liberica", "Liberica (BellSoft)"]]),
+    S("javaTool", "Build tool", [["maven", "Maven (mvn)"], ["gradle", "Gradle (gradlew)"]], { help: "Gradle needs the gradlew file committed in your repository." })
+  ]),
+
+  sec(".NET", at("dotnet"), [
+    T("dnVer", ".NET versions", { def: "10.0.x", help: "One or several, separated by commas. 10.0.x is the current long-term-support release." }),
+    C("dnTest", "Run the tests", { def: true })
+  ]),
+
+  sec("Rust", at("rust"), [
+    T("rustTool", "Rust toolchains", { def: "stable", help: "stable, beta or nightly. Several are fine, e.g. stable, beta." }),
+    C("rustFmt", "Check formatting (cargo fmt)", { def: true }),
+    C("rustClippy", "Run Clippy, the code checker", { def: true }),
+    C("rustTest", "Run the tests", { def: true }),
+    C("rustCache", "Remember downloaded crates between runs (faster)", { def: true })
+  ]),
+
+  sec("Docker image", at("docker"), [
+    S("dkReg", "Registry", [["ghcr", "GitHub Container Registry (ghcr.io), no extra account"], ["hub", "Docker Hub"]]),
+    T("dkImage", "Image name", { ph: "owner/app", help: "GitHub registry: leave empty to use this repository's name. Docker Hub: your-user/your-image." }),
+    T("dkContext", "Build folder", { def: ".", ph: ".", help: "The folder that contains your Dockerfile." }),
+    T("dkFile", "Dockerfile name", { def: "Dockerfile", ph: "Dockerfile" }),
+    C("dkPush", "Push the image (not on pull requests)", { def: true, help: "Untick to only test that the image builds." }),
+    C("dkArm", "Build for Intel/AMD and ARM", { help: "Adds linux/arm64 as well as linux/amd64. Slower." }),
+    C("dkCache", "Reuse build layers between runs (faster)", { def: true })
+  ]),
+
+  sec("GitHub Pages", at("pages"), [
+    C("pgNode", "My site needs Node.js (installs it and runs npm ci first)"),
+    A("pgBuild", "Build commands", { ph: "npm run build", help: "One command per line. Leave empty for a plain static site with no build step." }),
+    T("pgDir", "Folder to publish", { def: ".", ph: "dist", help: "The folder that holds the finished site, e.g. dist, build or public. . means the whole repository." })
+  ]),
+
+  sec("GitHub release", at("release"), [
+    C("relNode", "Needs Node.js (installs it and runs npm ci first)"),
+    A("relBuild", "Build commands", { ph: "npm run build", help: "Optional, one per line." }),
+    A("relFiles", "Files to attach", { ph: "dist/*", help: "Optional. One per line, e.g. dist/*. They appear as downloads on the release." }),
+    C("relNotes", "Write the release notes automatically", { def: true, help: "Lists the pull requests and commits since the previous release." }),
+    C("relDraft", "Save it as a draft so I can look first")
+  ]),
+
+  sec("npm package", at("npm"), [
+    T("npmNode", "Node.js version", { def: "24" }),
+    C("npmTest", "Run the tests first", { def: true }),
+    C("npmBuild", "Run the build script first (if there is one)", { def: true }),
+    S("npmAccess", "Who can install it", [["public", "Anyone (public)"], ["restricted", "Only people I allow (private, scoped packages only)"]]),
+    C("npmProv", "Add provenance (proves where the package was built)", { def: true, help: "Works for public repositories." })
+  ]),
+
+  sec("PyPI package", at("pypi"), [
+    T("pyBuildVer", "Python version for building", { def: "3.13" }),
+    T("pyPkg", "Package name on PyPI", { ph: "my-package", help: "Optional. Adds a link to the PyPI page on the deployment." }),
+    T("pyEnv", "Environment name", { def: "pypi", help: "Must match the name you set when adding a Trusted Publisher on pypi.org." })
+  ]),
+
+  sec("Stale issues", at("stale"), [
+    T("staleDays", "Mark stale after (days of silence)", { def: "60" }),
+    T("closeDays", "Then close after (more days)", { def: "7", help: "Use -1 to never close, only mark." }),
+    T("staleMsg", "Message on stale issues", { def: "This issue has had no activity for a while. It will be closed soon unless there is new activity." }),
+    T("stalePrMsg", "Message on stale pull requests", { def: "This pull request has had no activity for a while. It will be closed soon unless there is new activity." }),
+    T("staleExempt", "Never touch items with these labels", { def: "pinned, security", help: "Separate with commas." })
+  ]),
+
+  sec("Dependabot", at("dependabot"), [
+    S("dbLevel", "Merge these updates", [["patch", "Patch updates only (1.2.3 to 1.2.4)"], ["minor", "Patch and minor updates (1.2.3 to 1.3.0)"]]),
+    S("dbMethod", "Merge style", [["squash", "Squash"], ["merge", "Merge commit"], ["rebase", "Rebase"]])
+  ]),
+
+  sec("Your commands", at("script"), [
+    C("scrCheckout", "Download my repository's code first", { def: true }),
+    T("scrStep", "Step name", { def: "Run my commands" }),
+    A("scrCmds", "Commands", { ph: "echo Hello\n./my-script.sh", help: "One per line. On Linux and macOS they run in bash." })
+  ]),
+
+  sec("Extras", null, [
+    S("pin", "How to write action versions", [["sha", "Pin to an exact commit, with the version as a comment (safest)"], ["tag", "Use the version number (easier to read)"]], { help: "Actions are other people's code. A commit ID can't be changed later; a version tag can." }),
+    C("perm", "Limit what the workflow is allowed to do", { def: true, show: at("node", "python", "go", "java", "dotnet", "rust", "script"), help: "Read-only access to your repository. Recommended." }),
+    C("comments", "Add explaining comments to the file", { def: true, help: "Good for learning. Untick for a cleaner file." }),
+    A("envv", "Environment variables", { ph: "NODE_ENV=test\nAPI_KEY=${{ secrets.API_KEY }}", help: "One NAME=value per line, for every step. Never type a real password here; store it in the repository's secrets and refer to it as shown." }),
+    A("upArt", "Save these files after the run (artifacts)", { show: at.apply(null, LANG), ph: "dist/", help: "Optional. One path per line. They can be downloaded from the run page for a while." }),
+    A("xtra", "More commands to run at the end", { show: at.apply(null, LANG), help: "Optional, one per line." })
+  ])
+];
+
+// ---- YAML helpers -------------------------------------------------------
+function Raw(s) { this.s = s; }
+function Q(v) { return new Raw(qstr(v)); }
+function qstr(v) {
+  return JSON.stringify(String(v)).replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029").replace(/\u0085/g, "\\u0085");
+}
+function sp(n) { return new Array(n + 1).join(" "); }
+var RESERVED = /^(true|false|yes|no|on|off|null|y|n|~)$/i;
+function ys(v) {
+  if (v instanceof Raw) return v.s;
+  if (typeof v === "boolean" || typeof v === "number") return String(v);
+  v = String(v);
+  if (v === "") return '""';
+  if (v.indexOf("${{") > -1) {
+    if (/^[A-Za-z0-9$]/.test(v) && !/: | #|:$| $|[\r\n\t"\\]/.test(v)) return v;
+    return qstr(v);
+  }
+  if (RESERVED.test(v) || /^[-+]?[0-9][0-9._]*([eE][-+]?[0-9]+)?$/.test(v) || /^0[xo]/i.test(v)) return qstr(v);
+  if (/^[A-Za-z0-9_.\/@][A-Za-z0-9_.\/@ ()+=,-]*$/.test(v) && !/ $/.test(v)) return v;
+  return qstr(v);
+}
+function yexpr(v) {
+  v = String(v);
+  if (/^[A-Za-z$(]/.test(v) && !/: | #|:$|[\r\n\t"\\]/.test(v)) return v;
+  return qstr(v);
+}
+function kv(n, key, val) {
+  var p = sp(n);
+  if (typeof val === "string" && key === "run" && val.charAt(0) !== "$" && (ys(val).charAt(0) === '"')) val = { ml: [val] };
+  if (val && val.ml) {
+    var ind = /^\s/.test(val.ml[0]) ? "2" : "";
+    return [p + key + ": |" + ind].concat(val.ml.map(function (l) { return l === "" ? "" : sp(n + 2) + l; }));
+  }
+  return [p + key + ": " + ys(val)];
+}
+// text -> single string, or {ml:[...]} for several lines. Removes shared indentation.
+function toML(text) {
+  var a = String(text || "").replace(/\r\n?/g, "\n").split("\n").map(function (l) { return l.replace(/\s+$/, ""); });
+  while (a.length && a[0] === "") a.shift();
+  while (a.length && a[a.length - 1] === "") a.pop();
+  if (!a.length) return null;
+  var min = 999;
+  a.forEach(function (l) { if (l !== "") min = Math.min(min, /^ */.exec(l)[0].length); });
+  a = a.map(function (l) { return l.slice(min); });
+  return a.length === 1 ? a[0] : { ml: a };
+}
+function mlOf(arr) { return arr.length === 1 ? arr[0] : { ml: arr }; }
+function list(str) {
+  return (str || "").split(/[\s,]+/).filter(Boolean).filter(function (x, i, a) { return a.indexOf(x) === i; });
+}
+function slug(x) { return String(x || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); }
+
+function ref(key, s) {
+  var a = ACT[key];
+  if (s.pin === "sha" && a.sha) return key + "@" + a.sha + "  # " + a.v;
+  return key + "@" + a.m;
+}
+function step(o, s) {
+  var L = [sp(6) + "- name: " + ys(o.name)];
+  if (o.id) L.push(sp(8) + "id: " + ys(o.id));
+  if (o.if) L.push(sp(8) + "if: " + yexpr(o.if));
+  if (o.uses) L.push(sp(8) + "uses: " + ref(o.uses, s));
+  if (o.with && o.with.length) { L.push(sp(8) + "with:"); o.with.forEach(function (p) { L = L.concat(kv(10, p[0], p[1])); }); }
+  if (o.run !== undefined && o.run !== null) L = L.concat(kv(8, "run", o.run));
+  if (o.env && o.env.length) { L.push(sp(8) + "env:"); o.env.forEach(function (p) { L = L.concat(kv(10, p[0], p[1])); }); }
+  return L;
+}
+
+function isInt(x, lo) { return /^-?\d+$/.test(x) && parseInt(x, 10) >= lo; }
+
+// ---- build ----------------------------------------------------------------
+function build(s) {
+  var W = [], G = [], T = s.cmd, isLang = LANG.indexOf(T) > -1;
+  function g(d, lns, c, gap) { G.push({ t: lns, d: d, c: c || "", gap: !!gap }); }
+  function add(d, o, c) { g(d, step(o, s), c); }
+
+  var name = (s.wname || "").trim();
+  if (!name) { name = (TASKS[T] || {}).wname || "Workflow"; W.push("No workflow name entered, so I used \"" + name + "\"."); }
+
+  // ---------- header
+  g("The name of the workflow. It is what you will see in the Actions tab on GitHub.", ["name: " + ys(name)], "The name shown in the Actions tab");
+
+  // ---------- triggers
+  var on = ["on:"], any = false;
+  var pb = list(s.pushBranches), pt = list(s.pushTags), rb = list(s.prBranches);
+  if (s.onPush || pt.length) {
+    any = true; on.push("  push:");
+    var br = s.onPush ? pb : [];
+    if (s.onPush && !pb.length && pt.length) br = ["**"];
+    if (br.length) { on.push("    branches:"); br.forEach(function (b) { on.push("      - " + ys(b)); }); }
+    if (pt.length) { on.push("    tags:"); pt.forEach(function (b) { on.push("      - " + ys(b)); }); }
+  }
+  if (s.onPR || T === "dependabot") {
+    if (s.onPR) {
+      any = true; on.push("  pull_request:");
+      if (rb.length) { on.push("    branches:"); rb.forEach(function (b) { on.push("      - " + ys(b)); }); }
+    }
+  }
+  if (s.onRelease) { any = true; on.push("  release:", "    types:", "      - published"); }
+  var cron = (s.onSchedule || "").trim();
+  if (cron) {
+    var f = cron.split(/\s+/);
+    if (f.length !== 5 || !/^[0-9A-Za-z*\/,\-?]+$/.test(cron.replace(/\s+/g, ""))) W.push("The schedule \"" + cron + "\" doesn't look like a cron schedule (it needs 5 parts, like 30 1 * * *), so I left it out.");
+    else {
+      any = true; on.push("  schedule:", "    - cron: " + qstr(cron));
+      if (/^\*(\/[0-4])?\s/.test(cron) || /^\*\/[1-4]\s/.test(cron)) W.push("GitHub may delay or skip scheduled runs that are more frequent than every 5 minutes.");
+      W.push("Scheduled workflows run in UTC time, and only from the repository's default branch.");
+    }
+  }
+  if (s.onManual) { any = true; on.push("  workflow_dispatch:"); }
+  if (!any) { W.push("Nothing is set to start this workflow, so it would never run. Tick at least one option under \"When should it run?\"."); on.push("  workflow_dispatch:"); }
+  g("This is the list of events that start the workflow. Each one can be narrowed down: for example, only pushes to certain branches, or only tags that match a pattern.", on, "When the workflow starts", true);
+
+  // ---------- permissions
+  var perms = null, permNote = "";
+  if (T === "docker") { perms = [["contents", "read"]]; if (s.dkReg === "ghcr" && s.dkPush) perms.push(["packages", "write"]); permNote = "Gives the workflow the least access it needs: read the code" + (perms.length > 1 ? ", and write to GitHub Packages so it can upload the image." : "."); }
+  else if (T === "pages") { perms = [["contents", "read"], ["pages", "write"], ["id-token", "write"]]; permNote = "Pages needs permission to publish the site (pages: write) and to prove who is publishing (id-token: write)."; }
+  else if (T === "release") { perms = [["contents", "write"]]; permNote = "Creating a release writes to the repository, so this one needs write access to contents."; }
+  else if (T === "npm") { perms = [["contents", "read"], ["id-token", "write"]]; permNote = "id-token: write lets npm record where the package was built (provenance)."; }
+  else if (T === "pypi") { perms = [["contents", "read"]]; permNote = "The build only needs to read the code. The publish job gets its own extra permission below."; }
+  else if (T === "stale") { perms = [["issues", "write"], ["pull-requests", "write"]]; permNote = "Needed to add labels, post comments and close issues and pull requests."; }
+  else if (T === "dependabot") { perms = [["contents", "write"], ["pull-requests", "write"]]; permNote = "Needed to turn on auto-merge for a pull request."; }
+  else if (s.perm) { perms = [["contents", "read"]]; permNote = "The workflow's token can only read your repository. If a step later needs more, add it here on purpose."; }
+  if (perms) g(permNote, ["permissions:"].concat(perms.map(function (p) { return "  " + p[0] + ": " + p[1]; })), "What the workflow is allowed to do", true);
+
+  // ---------- concurrency
+  if (T === "pages") g("Only one Pages deployment runs at a time. A running deployment is allowed to finish rather than being cancelled halfway.", ["concurrency:", "  group: pages", "  cancel-in-progress: false"], "One Pages deployment at a time", true);
+  else if (s.cancel) g("If you push again while an older run on the same branch is still going, the older run is cancelled, so you don't wait for out-of-date results.", ["concurrency:", "  group: ${{ github.workflow }}-${{ github.ref }}", "  cancel-in-progress: true"], "Cancel older runs", true);
+
+  // ---------- environment variables
+  var envs = [];
+  lines(s.envv).forEach(function (l) {
+    var m = /^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(l);
+    if (!m) { W.push("I skipped the environment variable line \"" + l + "\". Use the form NAME=value."); return; }
+    envs.push([m[1], m[2]]);
+    if (/(TOKEN|SECRET|PASSWORD|PASSWD|API_?KEY|PRIVATE)/i.test(m[1]) && m[2].indexOf("${{") < 0) W.push(m[1] + " looks like a secret. Don't type it into the workflow file; store it in the repository's Settings > Secrets and write ${{ secrets.NAME }} instead.");
+  });
+  if (envs.length) g("Variables that every step in the workflow can read.", ["env:"].concat(envs.map(function (e) { return kv(2, e[0], e[1])[0]; })), "Variables for every step", true);
+
+  // ---------- matrix and job header
+  var dims = [], osVals = [];
+  function dim(key, vals) {
+    if (vals.length > 1) { dims.push([key, vals]); return "${{ matrix." + key + " }}"; }
+    return vals[0];
+  }
+  var runsOn = s.runner;
+  if (isLang && s.matrixOn) {
+    osVals = list(s.matrixOs);
+    if (!osVals.length) W.push("\"Run on several systems\" is ticked but the list is empty, so I used the Machine setting.");
+    else {
+      osVals.forEach(function (o) { if (KNOWN_RUNNERS.indexOf(o) < 0) W.push("\"" + o + "\" isn't a machine name I know. That's fine for your own self-hosted runners; otherwise check it for typos."); });
+      runsOn = dim("os", osVals);
+    }
+  }
+  function vers(str, fb, label) {
+    var v = list(str);
+    if (!v.length) { W.push("No " + label + " versions entered, so I used " + fb + "."); v = [fb]; }
+    return v;
+  }
+  var verRef = null; // how steps refer to the version
+  function verValue(key, vals) { var r = dim(key, vals); return r.indexOf("${{") === 0 ? r : Q(r); }
+
+  var jobId = { node: "build", python: "build", go: "build", java: "build", dotnet: "build", rust: "build", docker: "docker", pages: "build", release: "release", npm: "publish", pypi: "build", stale: "stale", dependabot: "automerge", script: "run" }[T];
+  var verVal = null;
+  if (T === "node") verVal = verValue("node", vers(s.nodeVer, "22", "Node.js"));
+  if (T === "python") verVal = verValue("python", vers(s.pyVer, "3.13", "Python"));
+  if (T === "go" && s.goSrc === "list") verVal = verValue("go", vers(s.goVer, "1.26", "Go"));
+  if (T === "java") verVal = verValue("java", vers(s.javaVer, "21", "Java"));
+  if (T === "dotnet") verVal = verValue("dotnet", vers(s.dnVer, "10.0.x", ".NET"));
+  var rustVals = T === "rust" ? vers(s.rustTool, "stable", "Rust") : null;
+  var rustVal = null;
+  if (T === "rust") rustVal = dim("toolchain", rustVals);
+
+  var runner = runsOn;
+  var jh = ["jobs:", "  " + jobId + ":", "    runs-on: " + ys(runner)];
+  var tmo = (s.timeout || "").trim();
+  if (tmo) { if (isInt(tmo, 1)) jh.push("    timeout-minutes: " + parseInt(tmo, 10)); else W.push("\"" + tmo + "\" isn't a whole number of minutes, so I left the time limit out."); }
+  if (T === "dependabot") jh.push("    if: " + yexpr("github.actor == 'dependabot[bot]'"));
+  var winSet = (osVals.length ? osVals : [s.runner]).some(function (o) { return /^windows/.test(o); });
+  if (winSet) jh.push("    defaults:", "      run:", "        shell: bash");
+  if (dims.length) {
+    jh.push("    strategy:", "      fail-fast: false", "      matrix:");
+    dims.forEach(function (d) { jh.push("        " + d[0] + ": [" + d[1].map(qstr).join(", ") + "]"); });
+  }
+  jh.push("    steps:");
+  var jobWhat = {
+    build: "A job is a list of steps that run one after another on a fresh machine.",
+    docker: "A job is a list of steps that run one after another on a fresh machine. This one builds (and maybe pushes) the image.",
+    release: "One job that creates the release.", publish: "One job that publishes the package.", stale: "One job that tidies old issues and pull requests.",
+    automerge: "One job, which only runs for pull requests opened by Dependabot (the \"if\" line).", run: "One job that runs your steps."
+  }[jobId];
+  var extraJob = "";
+  if (dims.length) extraJob = " The matrix makes one copy of the job for every combination you listed, so a failure shows exactly which system or version broke.";
+  if (winSet) extraJob += " On Windows, \"shell: bash\" makes the steps use bash, so the same commands work everywhere.";
+  g(jobWhat + extraJob, jh, "The job", true);
+
+  // ---------- steps
+  var needCheckout = T !== "stale" && T !== "dependabot" && !(T === "script" && !s.scrCheckout);
+  function checkout(extraD) {
+    add("Downloads your repository's code onto the machine." + (s.pin === "sha" ? " The long ID after the @ is a fixed commit of this action; the comment shows its version." : "") + " \"persist-credentials: false\" stops the checkout from leaving the access token on disk where later steps could read it.", { name: "Check out the code", uses: "actions/checkout", with: [["persist-credentials", false]] }, "Get the code");
+  }
+  function nodePrep(version) {
+    add("Installs Node.js so that npm commands work.", { name: "Set up Node.js", uses: "actions/setup-node", with: [["node-version", version]] }, "Install Node.js");
+    add("Installs the packages listed in package-lock.json, exactly as locked.", { name: "Install dependencies", run: "npm ci" });
+  }
+  function cmdSteps(name, text, d) {
+    var m = toML(text); if (m === null) return;
+    add(d, { name: name, run: m });
+  }
+
+  if (T === "node") {
+    checkout();
+    var pm = s.nodePm;
+    if (pm === "pnpm") { add("Installs pnpm. With no version typed here, it uses the \"packageManager\" line in your package.json.", { name: "Set up pnpm", uses: "pnpm/action-setup" }, "Install pnpm"); W.push("pnpm: add a \"packageManager\" line to package.json (for example \"pnpm@10.0.0\") or the pnpm step will fail."); }
+    add("Installs Node.js and remembers the downloaded packages between runs, so the next run is faster (this needs a lock file).", { name: "Set up Node.js", uses: "actions/setup-node", with: [["node-version", verVal], ["cache", pm]] }, "Install Node.js");
+    var ins = { npm: "npm ci", yarn: "yarn install --frozen-lockfile", pnpm: "pnpm install --frozen-lockfile" }[pm];
+    add("Installs your dependencies exactly as recorded in the lock file, and fails if the lock file is out of date." + (pm === "yarn" ? " This is for Yarn 1; with Yarn 2 or newer use yarn install --immutable." : ""), { name: "Install dependencies", run: ins });
+    if (s.nodeLint) add("Runs your lint script, if you have one.", { name: "Lint", run: { npm: "npm run lint --if-present", yarn: "yarn run lint", pnpm: "pnpm run --if-present lint" }[pm] });
+    if (s.nodeBuild) add("Runs your build script, if you have one.", { name: "Build", run: { npm: "npm run build --if-present", yarn: "yarn run build", pnpm: "pnpm run --if-present build" }[pm] });
+    if (s.nodeTest) add("Runs your test script.", { name: "Test", run: { npm: "npm test", yarn: "yarn test", pnpm: "pnpm test" }[pm] });
+    if (!s.nodeLint && !s.nodeBuild && !s.nodeTest) W.push("Lint, build and test are all unticked, so the workflow only installs your dependencies.");
+  }
+  if (T === "python") {
+    checkout();
+    var cacheIt = s.pyInstall !== "none";
+    var w = [["python-version", verVal]];
+    if (cacheIt) { w.push(["cache", "pip"]); if (s.pyInstall !== "req") w.push(["cache-dependency-path", "pyproject.toml"]); }
+    add("Installs Python" + (cacheIt ? " and remembers downloaded packages between runs." : "."), { name: "Set up Python", uses: "actions/setup-python", with: w }, "Install Python");
+    if (cacheIt) {
+      var ip = { req: "pip install -r requirements.txt", dev: "pip install -e \".[dev]\"", proj: "pip install -e ." }[s.pyInstall];
+      add("Updates pip, then installs your project's dependencies.", { name: "Install dependencies", run: mlOf(["python -m pip install --upgrade pip", ip]) });
+    }
+    if (s.pyLint) add("Installs Ruff and checks your code for mistakes and style problems.", { name: "Lint with Ruff", run: mlOf(["python -m pip install ruff", "ruff check ."]) });
+    if (s.pyTest === "pytest") add("Runs your tests with pytest." + (cacheIt ? "" : " Since nothing else is installed, it installs pytest first."), { name: "Test", run: cacheIt ? "python -m pytest" : mlOf(["python -m pip install pytest", "python -m pytest"]) });
+    if (s.pyTest === "unittest") add("Runs the tests with Python's built-in unittest.", { name: "Test", run: "python -m unittest discover" });
+  }
+  if (T === "go") {
+    checkout();
+    add(s.goSrc === "file" ? "Installs the Go version named in your go.mod file, so the workflow and your project always agree." : "Installs the Go version(s) you listed.", { name: "Set up Go", uses: "actions/setup-go", with: [s.goSrc === "file" ? ["go-version-file", "go.mod"] : ["go-version", verVal]] }, "Install Go");
+    if (s.goBuild) add("Compiles every package, which catches errors early.", { name: "Build", run: "go build ./..." });
+    if (s.goVet) add("Runs go vet, which spots suspicious code.", { name: "Vet", run: "go vet ./..." });
+    if (s.goTest) add("Runs all tests.", { name: "Test", run: "go test ./..." });
+  }
+  if (T === "java") {
+    checkout();
+    add("Installs the Java version(s) you picked and remembers downloaded libraries between runs.", { name: "Set up Java", uses: "actions/setup-java", with: [["distribution", s.javaDist], ["java-version", verVal], ["cache", s.javaTool]] }, "Install Java");
+    add(s.javaTool === "maven" ? "Compiles the project and runs its tests with Maven. -B means batch mode (cleaner logs)." : "Compiles the project and runs its tests with the Gradle wrapper.", { name: "Build and test", run: s.javaTool === "maven" ? "mvn -B verify" : "./gradlew build" });
+    if (s.javaTool === "gradle") W.push("Gradle: the gradlew file must be committed to your repository, with its executable flag set.");
+  }
+  if (T === "dotnet") {
+    checkout();
+    add("Installs the .NET SDK version(s) you listed.", { name: "Set up .NET", uses: "actions/setup-dotnet", with: [["dotnet-version", verVal]] }, "Install .NET");
+    add("Downloads the packages your project uses.", { name: "Restore", run: "dotnet restore" });
+    add("Compiles the project in Release mode.", { name: "Build", run: "dotnet build --no-restore --configuration Release" });
+    if (s.dnTest) add("Runs the tests without rebuilding.", { name: "Test", run: "dotnet test --no-build --configuration Release" });
+  }
+  if (T === "rust") {
+    checkout();
+    var comps = []; if (s.rustFmt) comps.push("rustfmt"); if (s.rustClippy) comps.push("clippy");
+    var rw = []; var rname = rustVal;
+    if (s.pin === "sha") rw.push(["toolchain", rname.indexOf("${{") === 0 ? rname : rname]);
+    if (comps.length) rw.push(["components", comps.join(", ")]);
+    var rr = s.pin === "sha" ? ref("dtolnay/rust-toolchain", s) : "dtolnay/rust-toolchain@" + (rname.indexOf("${{") === 0 ? "stable" : rname);
+    if (s.pin !== "sha" && rname.indexOf("${{") === 0) rw.unshift(["toolchain", rname]);
+    var rs = [sp(6) + "- name: Install Rust", sp(8) + "uses: " + rr];
+    if (rw.length) { rs.push(sp(8) + "with:"); rw.forEach(function (p) { rs = rs.concat(kv(10, p[0], p[1])); }); }
+    g("Installs Rust" + (comps.length ? " together with " + comps.join(" and ") : "") + ".", rs, "Install Rust");
+    if (s.rustCache) add("Remembers compiled dependencies between runs, which makes later runs much faster.", { name: "Cache build files", uses: "Swatinem/rust-cache" });
+    if (s.rustFmt) add("Checks the code is formatted the standard way (it only checks; it changes nothing).", { name: "Check formatting", run: "cargo fmt --all --check" });
+    if (s.rustClippy) add("Runs Clippy, which finds common mistakes. -D warnings turns its warnings into failures.", { name: "Clippy", run: "cargo clippy --all-targets --all-features -- -D warnings" });
+    add("Compiles the project.", { name: "Build", run: "cargo build" });
+    if (s.rustTest) add("Runs the tests.", { name: "Test", run: "cargo test" });
+  }
+  if (isLang) {
+    var ups = lines(s.upArt);
+    if (ups.length) {
+      var an = (slug(name) || "output") + (dims.length ? "-${{ strategy.job-index }}" : "");
+      add("Keeps these files so you can download them from the run's page." + (dims.length ? " The name includes the job number because every matrix job needs a different artifact name." : ""), { name: "Save output files", uses: "actions/upload-artifact", with: [["name", an], ["path", mlOf(ups)], ["if-no-files-found", "error"]] }, "Keep files from the run");
+    }
+    cmdSteps("Extra commands", s.xtra, "Runs the extra commands you typed.");
+  }
+
+  if (T === "docker") {
+    var reg = s.dkReg, img = (s.dkImage || "").trim();
+    if (reg === "ghcr") { if (!img) img = "ghcr.io/${{ github.repository }}"; else if (img.indexOf("ghcr.io/") !== 0) img = "ghcr.io/" + img; }
+    else if (!img) { img = "your-dockerhub-user/your-image"; W.push("Type your Docker Hub image name (your-user/your-image). I used a placeholder."); }
+    checkout();
+    if (s.dkArm) add("Lets the machine build images for other processor types (ARM) by emulation.", { name: "Set up QEMU", uses: "docker/setup-qemu-action" }, "Allow ARM builds");
+    add("Sets up Buildx, Docker's modern image builder.", { name: "Set up Docker Buildx", uses: "docker/setup-buildx-action" }, "Install the Docker builder");
+    if (s.dkPush) {
+      var lw = reg === "ghcr" ? [["registry", "ghcr.io"], ["username", "${{ github.actor }}"], ["password", "${{ secrets.GITHUB_TOKEN }}"]] : [["username", "${{ secrets.DOCKERHUB_USERNAME }}"], ["password", "${{ secrets.DOCKERHUB_TOKEN }}"]];
+      add("Logs in to the registry so the image can be uploaded. " + (reg === "ghcr" ? "GITHUB_TOKEN is made for you automatically." : "It reads your Docker Hub name and access token from the repository's secrets."), { name: "Log in to the registry", if: "github.event_name != 'pull_request'", uses: "docker/login-action", with: lw }, "Log in (not on pull requests)");
+      if (reg === "hub") W.push("Docker Hub: add two secrets in Settings > Secrets and variables > Actions: DOCKERHUB_USERNAME and DOCKERHUB_TOKEN (create the token on hub.docker.com).");
+    }
+    add("Works out the image's tags and labels from what triggered the run: branch name, pull request number, version tag (v1.2.3 gives 1.2.3 and 1.2) and commit ID, plus latest for the default branch.", { name: "Work out tags and labels", id: "meta", uses: "docker/metadata-action", with: [["images", img], ["tags", { ml: ["type=ref,event=branch", "type=ref,event=pr", "type=semver,pattern={{version}}", "type=semver,pattern={{major}}.{{minor}}", "type=sha", "type=raw,value=latest,enable={{is_default_branch}}"] }]] }, "Choose the image tags");
+    var bw = [];
+    var ctx = (s.dkContext || "").trim(); if (ctx && ctx !== ".") bw.push(["context", ctx]);
+    var df = (s.dkFile || "").trim(); if (df && df !== "Dockerfile") bw.push(["file", df]);
+    bw.push(["push", s.dkPush ? "${{ github.event_name != 'pull_request' }}" : false]);
+    bw.push(["tags", "${{ steps.meta.outputs.tags }}"], ["labels", "${{ steps.meta.outputs.labels }}"]);
+    if (s.dkArm) bw.push(["platforms", "linux/amd64,linux/arm64"]);
+    if (s.dkCache) bw.push(["cache-from", "type=gha"], ["cache-to", "type=gha,mode=max"]);
+    add("Builds the image from your Dockerfile" + (s.dkPush ? " and uploads it, except on pull requests (those only test the build)." : " (nothing is uploaded).") + (s.dkCache ? " The cache lines reuse unchanged layers from earlier runs." : ""), { name: "Build and push", uses: "docker/build-push-action", with: bw }, "Build the image");
+    if (reg === "ghcr" && s.dkPush) W.push("The first time, the package appears as private. Open it under your profile's Packages tab to change who can see it.");
+  }
+
+  if (T === "pages") {
+    checkout();
+    if (s.pgNode) nodePrep(Q("lts/*"));
+    cmdSteps("Build the site", s.pgBuild, "Runs your build commands.");
+    add("Collects information about the Pages site so the build can use the right address.", { name: "Set up Pages", uses: "actions/configure-pages" }, "Prepare Pages");
+    var pd = (s.pgDir || ".").trim() || ".";
+    add("Packs the folder into an artifact that the deploy job will publish.", { name: "Upload the site", uses: "actions/upload-pages-artifact", with: [["path", pd]] }, "Package the site");
+    g("A second job that only starts after the first one succeeded. It publishes the packed site. The environment name github-pages is required by GitHub, and the URL shows the live site address on the run page.",
+      ["  deploy:", "    needs: build", "    runs-on: ubuntu-latest", "    environment:", "      name: github-pages", "      url: ${{ steps.deployment.outputs.page_url }}", "    steps:"], "Second job: publish");
+    add("Publishes the packed site to GitHub Pages.", { name: "Deploy to GitHub Pages", id: "deployment", uses: "actions/deploy-pages" }, "Go live");
+    W.push("Before the first run: open the repository's Settings > Pages and set Source to \"GitHub Actions\".");
+  }
+
+  if (T === "release") {
+    checkout();
+    if (s.relNode) nodePrep(Q("lts/*"));
+    cmdSteps("Build", s.relBuild, "Runs your build commands.");
+    var cmd = ["gh release create \"$GITHUB_REF_NAME\" --verify-tag"];
+    if (s.relNotes) cmd.push("--generate-notes");
+    if (s.relDraft) cmd.push("--draft");
+    lines(s.relFiles).forEach(function (f) { cmd.push(/^[\w@%+=:,.\/*?\[\]-]+$/.test(f) ? f : "'" + f.replace(/'/g, "'\\''") + "'"); });
+    add("Uses GitHub's own command line tool (gh, already installed) to create a release named after the tag" + (s.relNotes ? ", with notes written automatically" : "") + (lines(s.relFiles).length ? " and with your files attached" : "") + ". --verify-tag makes sure the tag really exists.",
+      { name: "Create the release", env: [["GH_TOKEN", "${{ github.token }}"]], run: { ml: [cmd.join(" ")] } }, "Publish the release");
+    if (!pt.length) W.push("There is no tag pattern under \"When a tag is pushed\", so this would only work if you start it by hand on a tag.");
+    W.push("To use it: create a tag (git tag v1.0.0 and git push origin v1.0.0) and the release is made for you.");
+  }
+
+  if (T === "npm") {
+    checkout();
+    add("Installs Node.js and points npm at the public npm registry, so it knows where to publish.", { name: "Set up Node.js", uses: "actions/setup-node", with: [["node-version", Q((s.npmNode || "24").trim() || "24")], ["registry-url", "https://registry.npmjs.org"]] }, "Install Node.js");
+    add("Installs your dependencies from the lock file.", { name: "Install dependencies", run: "npm ci" });
+    if (s.npmBuild) add("Runs your build script, if you have one.", { name: "Build", run: "npm run build --if-present" });
+    if (s.npmTest) add("Runs your tests. If they fail, nothing gets published.", { name: "Test", run: "npm test" });
+    add("Publishes the package. NPM_TOKEN is a secret you create on npmjs.com and store in the repository." + (s.npmProv ? " --provenance adds a verifiable record of where it was built." : ""), { name: "Publish to npm", run: "npm publish" + (s.npmProv ? " --provenance" : "") + " --access " + s.npmAccess, env: [["NODE_AUTH_TOKEN", "${{ secrets.NPM_TOKEN }}"]] }, "Publish");
+    W.push("Create an npm access token that can publish, and save it in the repository's Settings > Secrets and variables > Actions as NPM_TOKEN.");
+    W.push("Raise the version in package.json before each release, because npm refuses to publish the same version twice.");
+  }
+
+  if (T === "pypi") {
+    checkout();
+    add("Installs Python for building the package.", { name: "Set up Python", uses: "actions/setup-python", with: [["python-version", Q((s.pyBuildVer || "3.13").trim() || "3.13")]] }, "Install Python");
+    add("Installs the standard build tool and builds the package files into the dist folder.", { name: "Build the package", run: mlOf(["python -m pip install build", "python -m build"]) });
+    add("Keeps the built files so the publish job can pick them up.", { name: "Save the package files", uses: "actions/upload-artifact", with: [["name", "python-package-distributions"], ["path", "dist/"], ["if-no-files-found", "error"]] });
+    var envL = ["    environment:", "      name: " + ys((s.pyEnv || "pypi").trim() || "pypi")];
+    if ((s.pyPkg || "").trim()) envL.push("      url: " + ys("https://pypi.org/p/" + s.pyPkg.trim()));
+    g("A second job that publishes. It is separate so that only this job gets the extra permission (id-token: write), which PyPI uses to confirm the upload comes from your repository. No password is needed.",
+      ["  publish:", "    needs: build", "    runs-on: ubuntu-latest"].concat(envL, ["    permissions:", "      id-token: write", "    steps:"]), "Second job: publish");
+    add("Gets the files the build job saved.", { name: "Get the package files", uses: "actions/download-artifact", with: [["name", "python-package-distributions"], ["path", "dist/"]] });
+    add("Uploads the package to PyPI. This action is the one the PyPI team provides and it is always used by its release/v1 branch name.", { name: "Publish to PyPI", uses: "pypa/gh-action-pypi-publish" }, "Publish");
+    W.push("One-time setup on pypi.org: add a \"Trusted Publisher\" for this repository, with this workflow's file name and the environment name above.");
+    W.push("Raise the version in your project before each release, because PyPI refuses to upload the same version twice.");
+  }
+
+  if (T === "stale") {
+    var sw = [];
+    var sd = (s.staleDays || "").trim(), cd = (s.closeDays || "").trim();
+    if (!isInt(sd, 1)) { W.push("\"Mark stale after\" must be a whole number of days, so I used 60."); sd = "60"; }
+    if (!isInt(cd, -1)) { W.push("\"Then close after\" must be a whole number (or -1), so I used 7."); cd = "7"; }
+    sw.push(["days-before-stale", parseInt(sd, 10)], ["days-before-close", parseInt(cd, 10)]);
+    if ((s.staleMsg || "").trim()) sw.push(["stale-issue-message", s.staleMsg.trim()]);
+    if ((s.stalePrMsg || "").trim()) sw.push(["stale-pr-message", s.stalePrMsg.trim()]);
+    var ex = list(s.staleExempt).join(",");
+    if (ex) sw.push(["exempt-issue-labels", ex], ["exempt-pr-labels", ex]);
+    add("Looks through open issues and pull requests. After " + sd + " quiet days it adds a \"stale\" label and a message" + (parseInt(cd, 10) >= 0 ? "; " + cd + " more quiet days later it closes the item" : " and never closes anything") + ". Any new activity removes the label.", { name: "Mark and close stale items", uses: "actions/stale", with: sw }, "Tidy old issues");
+    if (!cron) W.push("No schedule is set, so this only runs when started by hand. Add one under \"On a schedule\".");
+  }
+
+  if (T === "dependabot") {
+    add("Reads details about the update Dependabot proposes, including whether it is a patch, minor or major change.", { name: "Read the update details", id: "metadata", uses: "dependabot/fetch-metadata", with: [["github-token", "${{ secrets.GITHUB_TOKEN }}"]] }, "What kind of update is it?");
+    var cnd = "steps.metadata.outputs.update-type == 'version-update:semver-patch'";
+    if (s.dbLevel === "minor") cnd += " || steps.metadata.outputs.update-type == 'version-update:semver-minor'";
+    add("Turns on auto-merge, but only for the kinds of update you chose. GitHub then merges the pull request by itself once the required checks pass.", { name: "Turn on auto-merge", if: cnd, run: { ml: ["gh pr merge --auto --" + s.dbMethod + " \"$PR_URL\""] }, env: [["PR_URL", "${{ github.event.pull_request.html_url }}"], ["GH_TOKEN", "${{ secrets.GITHUB_TOKEN }}"]] }, "Auto-merge small updates");
+    if (!s.onPR) W.push("Dependabot auto-merge needs the \"pull request\" trigger to be ticked.");
+    W.push("Before this does anything: tick \"Allow auto-merge\" in the repository settings, and add a branch protection rule that requires your tests to pass. Without required checks, GitHub merges straight away.");
+    W.push("This only acts on Dependabot pull requests, so you also need a .github/dependabot.yml file that turns Dependabot on.");
+  }
+
+  if (T === "script") {
+    if (s.scrCheckout) checkout();
+    var sc = toML(s.scrCmds);
+    if (sc === null) { W.push("No commands typed yet, so I added a placeholder."); sc = "echo \"Hello from GitHub Actions\""; }
+    add("Runs the commands you typed. Each line runs in order, and the step fails if one of them fails.", { name: (s.scrStep || "").trim() || "Run my commands", run: sc }, "Your commands");
+  }
+
+  var file = (slug(name) || T) + ".yml";
+  W.push("Save this as .github/workflows/" + file + " in your repository, then commit and push it.");
+  return { groups: G, warnings: W, file: file, comments: !!s.comments };
+}
+
+var PRESETS = {
+  "Node.js tests on Linux, Windows and macOS": { cmd: "node", matrixOn: true, nodeVer: "22, 24" },
+  "Python tests with pytest on 3.12 and 3.13": { cmd: "python", pyVer: "3.12, 3.13", pyInstall: "req", pyTest: "pytest" },
+  "Go: build, vet and test": { cmd: "go" },
+  "Java (Maven) on 21 and 25": { cmd: "java" },
+  "Rust: format, Clippy and tests": { cmd: "rust" },
+  "Build a Docker image and push it to ghcr.io": { cmd: "docker" },
+  "Publish a website to GitHub Pages": { cmd: "pages" },
+  "Create a GitHub release when I push a tag": { cmd: "release" },
+  "Publish to npm when I publish a release": { cmd: "npm" },
+  "Publish to PyPI when I publish a release": { cmd: "pypi" },
+  "Close stale issues and pull requests": { cmd: "stale" },
+  "Auto-merge Dependabot patch updates": { cmd: "dependabot" },
+  "Run a script every night at 03:00 UTC": { cmd: "script", onPush: false, onPR: false, onSchedule: "0 3 * * *", onManual: true, scrCmds: "echo Hello\n./my-script.sh" }
+};
+
+
+// ---- UI ------------------------------------------------------------------
+if (typeof document !== "undefined") {
+  var $ = function (id) { return document.getElementById(id); };
+  var rows = {}, sets = [];
+
+  function make(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  function render() {
+    var host = $("form");
+    SECTIONS.forEach(function (sc) {
+      var fs = make("fieldset");
+      fs.appendChild(make("legend", "", sc.title));
+      sc.fields.forEach(function (f) {
+        var row = make("div", "row");
+        var lblWrap = make("div", "lbl");
+        var lbl = make("label", "", f.label); lbl.htmlFor = f.id; lblWrap.appendChild(lbl);
+        var cell = make("div");
+        var inp;
+        if (f.type === "select") {
+          inp = make("select");
+          f.opts.forEach(function (o) { inp.appendChild(new Option(o[1], o[0])); });
+        } else if (f.type === "check") {
+          inp = make("input"); inp.type = "checkbox";
+        } else if (f.type === "area") {
+          inp = make("textarea"); inp.rows = 4; inp.spellcheck = false;
+        } else {
+          inp = make("input"); inp.type = "text"; inp.autocomplete = "off"; inp.spellcheck = false;
+        }
+        inp.id = f.id;
+        if (f.ph) inp.placeholder = f.ph;
+        cell.appendChild(inp);
+        if (f.help) cell.appendChild(make("div", "help", f.help));
+        row.appendChild(lblWrap); row.appendChild(cell);
+        fs.appendChild(row);
+        rows[f.id] = row;
+      });
+      host.appendChild(fs);
+      sets.push({ el: fs, sec: sc });
+    });
+    var ps = $("preset");
+    Object.keys(PRESETS).forEach(function (k) { ps.appendChild(new Option(k, k)); });
+  }
+
+  function readState() {
+    var s = defaults();
+    allFields().forEach(function (f) {
+      var e = $(f.id);
+      s[f.id] = f.type === "check" ? e.checked : e.value;
+    });
+    return s;
+  }
+  function setField(id, v) {
+    var e = $(id); if (!e) return;
+    if (e.type === "checkbox") e.checked = !!v; else e.value = v;
+  }
+  function resetAll() {
+    var d = defaults();
+    allFields().forEach(function (f) { setField(f.id, d[f.id]); });
+    applyTask(d.cmd);
+  }
+  function applyTask(t) {
+    var o = taskDefaults(t);
+    Object.keys(o).forEach(function (k) { setField(k, o[k]); });
+  }
+
+  var lastText = "", lastFile = "workflow.yml";
+  function yamlText(r) {
+    var out = [];
+    r.groups.forEach(function (g) {
+      if (g.gap && out.length) out.push("");
+      if (r.comments && g.c) out.push(/^ */.exec(g.t[0])[0] + "# " + g.c);
+      g.t.forEach(function (l) { out.push(l); });
+    });
+    return out.join("\n") + "\n";
+  }
+  function update() {
+    var s = readState();
+    allFields().forEach(function (f) { rows[f.id].hidden = !visible(f, s); });
+    sets.forEach(function (x) {
+      x.el.hidden = !x.sec.fields.some(function (f) { return !rows[f.id].hidden; });
+    });
+    var r = build(s);
+    lastText = yamlText(r);
+    lastFile = r.file;
+    $("out").textContent = lastText;
+    $("save").textContent = "Save as " + r.file;
+
+    var tbl = $("exp"); tbl.textContent = "";
+    var head = make("tr");
+    var c1 = make("td"); c1.appendChild(make("code", "", ".github/workflows/" + r.file));
+    head.appendChild(c1); head.appendChild(make("td", "", "Where this file goes in your repository. GitHub looks for workflow files in exactly this folder."));
+    tbl.appendChild(head);
+    r.groups.forEach(function (g) {
+      var tr = make("tr"), a = make("td"), b = make("td", "", g.d);
+      a.appendChild(make("code", "", g.t.join("\n")));
+      tr.appendChild(a); tr.appendChild(b); tbl.appendChild(tr);
+    });
+
+    var warns = r.warnings;
+    var w = $("warns"); w.textContent = "";
+    if (warns.length) {
+      w.hidden = false;
+      var ul = make("ul");
+      warns.forEach(function (t) { ul.appendChild(make("li", "", t)); });
+      w.appendChild(ul);
+    } else w.hidden = true;
+  }
+
+  render();
+  resetAll();
+  document.addEventListener("input", update);
+  document.addEventListener("change", function (e) {
+    if (e.target && e.target.id === "cmd") applyTask(e.target.value);
+    update();
+  });
+
+  $("preset").addEventListener("change", function () {
+    var p = PRESETS[$("preset").value];
+    if (!p) return;
+    resetAll();
+    if (p.cmd) { setField("cmd", p.cmd); applyTask(p.cmd); }
+    Object.keys(p).forEach(function (k) { setField(k, p[k]); });
+    $("preset").value = "";
+    update();
+  });
+  $("reset").addEventListener("click", function () { resetAll(); update(); });
+
+  $("copy").addEventListener("click", function () {
+    var done = function () {
+      var b = $("copy"); b.textContent = "Copied!";
+      setTimeout(function () { b.textContent = "Copy workflow"; }, 1500);
+    };
+    var fallback = function () {
+      var t = document.createElement("textarea");
+      t.value = lastText; t.style.position = "fixed"; t.style.opacity = "0";
+      document.body.appendChild(t); t.select();
+      try { document.execCommand("copy"); done(); } catch (e) {}
+      document.body.removeChild(t);
+    };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(lastText).then(done, fallback);
+    else fallback();
+  });
+
+  $("save").addEventListener("click", function () {
+    var blob = new Blob([lastText], { type: "text/yaml" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = lastFile;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+
+  update();
+}
+
+if (typeof module !== "undefined") module.exports = {
+  build: build, defaults: defaults, taskDefaults: taskDefaults, PRESETS: PRESETS, SECTIONS: SECTIONS,
+  allFields: allFields, visible: visible, ACT: ACT, LANG: LANG, CMDS: CMDS
+};
+
+</script>
+</body>
+</html>
